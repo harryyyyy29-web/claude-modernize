@@ -214,8 +214,12 @@ class SearchTests(SiteTestCase):
         return {p for s in ('blog', 'breads', 'locations') for p in _links(html, s)}
 
     def test_f5_search_finds_breads_and_posts(self):
+        # The 2022 original (Wagtail 2.16) also returned /breads/bagel/ here. That was a
+        # false positive: its search ignored the content type, so the IMAGE "Rye Bread"
+        # (pk 39) matched the page "Bagel" (also pk 39). Bagel has no "bread" in its
+        # title, intro or body. Wagtail 4.1 fixed this; see notes/analysis-2.md.
         self.assertEqual(self.results('bread'), {
-            '/breads/bagel/', '/breads/black-bread/', '/blog/bread-circuses/',
+            '/breads/black-bread/', '/blog/bread-circuses/',
             '/blog/icelandic-baking/', '/blog/joy-baking-soda/', '/blog/sliced-bread/',
         })
 

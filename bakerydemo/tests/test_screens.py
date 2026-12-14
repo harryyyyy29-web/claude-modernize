@@ -230,4 +230,11 @@ class ApiDetailTests(SiteTestCase):
                     offset += 20
                     if offset >= data['meta']['total_count']:
                         break
-                self.assertEqual(items, expected, query)
+                if query == '/api/v2/pages/?search=bread':
+                    # Same accepted difference as SearchTests: the original wrongly returned
+                    # page 39 (Bagel) because the image "Rye Bread" has pk 39. Ranking also
+                    # followed that false match, so only the set of results is compared.
+                    expected = [i for i in expected if i['id'] != 39]
+                    self.assertEqual(sorted(items, key=lambda i: i['id']), sorted(expected, key=lambda i: i['id']), query)
+                else:
+                    self.assertEqual(items, expected, query)
