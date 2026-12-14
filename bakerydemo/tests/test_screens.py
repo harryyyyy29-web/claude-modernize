@@ -151,6 +151,25 @@ class PageFurnitureTests(SiteTestCase):
                                     '%s -> %s' % (path, src))
         self.assertGreater(total, 30, 'too few images checked')
 
+    def test_icon_font_is_loaded_and_its_files_exist(self):
+        """Footer and breadcrumb icons are Font Awesome: the stylesheet and its font file must be served."""
+        from django.contrib.staticfiles import finders
+
+        markup = self.client.get('/').content.decode()
+        hrefs = re.findall(r'<link rel="stylesheet" href="([^"]*font-?awesome[^"]*\.css)"', markup)
+        self.assertEqual(len(hrefs), 1, hrefs)
+        css_path = hrefs[0][len(settings.STATIC_URL):]
+        css_file = finders.find(css_path)
+        self.assertIsNotNone(css_file, css_path)
+        with open(css_file, encoding='utf-8') as handle:
+            css = handle.read()
+        font = re.search(r'url\(([^)?#]*fontawesome-webfont\.woff2)', css).group(1)  # relative to the css file
+        self.assertTrue(os.path.exists(os.path.normpath(os.path.join(os.path.dirname(css_file), font))), font)
+        for icon in ('fa-github', 'fa-twitter', 'fa-link'):  # footer
+            self.assertIn(icon, markup)
+            self.assertIn('.%s:before' % icon, css)
+        self.assertIn('.fa-home:before', css)  # breadcrumb
+
     def test_footer_text_is_on_the_page(self):
         footer = _model('base.FooterText').objects.first()
         self.assertIsNotNone(footer)
