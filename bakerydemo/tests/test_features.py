@@ -112,6 +112,16 @@ class BlogTests(SiteTestCase):
         html = self.get('/blog/').content.decode()
         self.assertEqual(_links(html, 'blog')[:6], self.LIST_ORDER)
 
+    def test_f2_post_list_is_newest_first_by_the_rule(self):
+        """Same promise as above, but the order is computed from the data: newest date first."""
+        BlogPage = _model('blog.BlogPage')
+        posts = list(BlogPage.objects.live())
+        dates = [p.date_published for p in posts]
+        self.assertEqual(len(dates), len(set(dates)), 'equal dates would make the order ambiguous')
+        wanted = ['/blog/%s/' % p.slug for p in sorted(posts, key=lambda p: p.date_published, reverse=True)]
+        html = self.get('/blog/').content.decode()
+        self.assertEqual(_links(html, 'blog')[:len(wanted)], wanted)
+
     def test_f2_tag_shows_only_posts_with_that_tag(self):
         expected = {
             'grain': {'/blog/icelandic-baking/', '/blog/joy-baking-soda/'},
@@ -222,6 +232,41 @@ class SearchTests(SiteTestCase):
             '/breads/black-bread/', '/blog/bread-circuses/',
             '/blog/icelandic-baking/', '/blog/joy-baking-soda/', '/blog/sliced-bread/',
         })
+
+    def test_f5_search_matches_the_words_in_the_pages_by_the_rule(self):
+        """A page is found when the word is in its title, address or body text.
+
+        The expected set is computed from the data (whole words, case ignored), not copied
+        from what any version printed.
+        """
+        def strings(value):
+            if isinstance(value, str):
+                yield value
+            elif isinstance(value, dict):
+                for item in value.values():
+                    yield from strings(item)
+            elif isinstance(value, (list, tuple)):
+                for item in value:
+                    yield from strings(item)
+
+        def words_of(page):
+            parts = [page.title, getattr(page, 'address', '') or '']
+            for block in page.body.get_prep_value():
+                parts.extend(strings(block['value']))
+            text = re.sub(r'<[^>]+>', ' ', ' '.join(parts))
+            return set(re.findall(r'\w+', text.lower()))
+
+        pages = []
+        for label, section in (('blog.BlogPage', 'blog'), ('breads.BreadPage', 'breads'),
+                               ('locations.LocationPage', 'locations')):
+            pages += [('/%s/%s/' % (section, p.slug), words_of(p)) for p in _model(label).objects.live()]
+        self.assertEqual(len(pages), 23)  # 6 posts + 11 breads + 6 locations
+        # Plus the first word of every location's address, so locations are exercised too.
+        address_words = {re.findall(r'\w+', loc.address.lower())[0]
+                         for loc in _model('locations.LocationPage').objects.live()}
+        for word in ('bread', 'yeast', 'icelandic', 'london', 'flour') + tuple(sorted(address_words)):
+            wanted = {link for link, words in pages if word in words}
+            self.assertEqual(self.results(word), wanted, word)
 
     def test_f5_search_single_result(self):
         self.assertEqual(self.results('icelandic'), {'/blog/icelandic-baking/'})
