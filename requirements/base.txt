@@ -1,6 +1,6 @@
 ﻿Django>=4.2,<4.3
 django-dotenv==1.4.1
-wagtail>=6.3,<6.4
-# Wagtail 6.0 moved modeladmin out of core. 2.2.x is the last line that supports Wagtail 6.3.
-wagtail-modeladmin>=2.2,<2.3
+wagtail>=7.0,<7.1
+# Wagtail 6.0 moved modeladmin out of core. 2.2.x was the last line for Wagtail 6.3; 2.3+ needs Wagtail 7.
+wagtail-modeladmin>=2.3,<3
 django-debug-toolbar>=3.2,<4
